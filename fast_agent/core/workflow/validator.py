@@ -17,10 +17,10 @@ def validate_workflow(workflow: WorkflowDefinition, registry: ComponentRegistry)
 
     if len(node_ids) != len(set(node_ids)):
         raise WorkflowValidationError("Duplicate node id found")
+    if reserved_ids := set(node_ids) & SYSTEM_NODE_IDS:
+        raise WorkflowValidationError(f"Reserved node id found: {next(iter(reserved_ids))}")
 
     for node in workflow.nodes:
-        if node.type in {"input", "output"}:
-            continue
         try:
             registry.resolve(node.type, node.provider or "", node.version or "")
         except ComponentNotFoundError as exc:

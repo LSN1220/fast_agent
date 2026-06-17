@@ -71,6 +71,27 @@ def test_duplicate_node_ids_rejected():
     assert "Duplicate node id" in str(exc.value)
 
 
+@pytest.mark.parametrize("reserved_id", ["input", "output"])
+def test_reserved_node_ids_rejected(reserved_id):
+    workflow = make_workflow()
+    workflow.nodes[0].id = reserved_id
+
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_workflow(workflow, make_registry())
+
+    assert "Reserved node id" in str(exc.value)
+
+
+def test_input_type_with_non_reserved_id_requires_registered_component():
+    workflow = make_workflow()
+    workflow.nodes[0].type = "input"
+
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_workflow(workflow, ComponentRegistry())
+
+    assert "not registered" in str(exc.value)
+
+
 def test_cycle_rejected():
     workflow = make_workflow(
         [
@@ -83,6 +104,32 @@ def test_cycle_rejected():
         validate_workflow(workflow, make_registry())
 
     assert "cycle" in str(exc.value).lower()
+
+
+def test_unknown_edge_source_rejected():
+    workflow = make_workflow(
+        [
+            {"from": "missing", "to": "retrieve_docs", "mapping": {"query": "$.inputs.question"}},
+        ]
+    )
+
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_workflow(workflow, make_registry())
+
+    assert "Unknown edge source" in str(exc.value)
+
+
+def test_unknown_edge_target_rejected():
+    workflow = make_workflow(
+        [
+            {"from": "input", "to": "missing", "mapping": {"query": "$.inputs.question"}},
+        ]
+    )
+
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_workflow(workflow, make_registry())
+
+    assert "Unknown edge target" in str(exc.value)
 
 
 def test_unregistered_component_rejected():
