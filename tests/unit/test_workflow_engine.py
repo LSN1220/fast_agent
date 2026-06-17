@@ -166,6 +166,28 @@ def test_engine_returns_failed_result_when_component_raises():
     assert "execute exploded" in result.state.errors[0].message
 
 
+def test_engine_returns_failed_result_when_node_input_mapping_fails():
+    registry = ComponentRegistry()
+    registry.register(UpperComponent)
+    workflow = make_workflow(
+        nodes=[make_text_node("upper", "upper")],
+        edges=[
+            {"from": "input", "to": "upper", "mapping": {"text": "$.inputs.question"}},
+            {"from": "upper", "to": "output", "mapping": {"answer": "$.nodes.upper.outputs.text"}},
+        ],
+    )
+
+    result = WorkflowEngine(registry=registry).run(workflow, {})
+
+    assert result.status == "failed"
+    assert result.outputs == {}
+    assert result.state.status == "failed"
+    assert result.state.nodes["upper"].status == "failed"
+    assert result.state.nodes["upper"].outputs == {}
+    assert result.state.errors[0].type == ErrorType.VALIDATION_ERROR
+    assert "question" in result.state.errors[0].message
+
+
 def test_engine_records_failed_component_result():
     registry = ComponentRegistry()
     registry.register(FailedComponent)
@@ -206,6 +228,28 @@ def test_engine_executes_multi_node_workflow_in_topological_order():
     assert result.state.nodes["upper"].outputs == {"text": "HELLO"}
     assert result.state.nodes["suffix"].inputs == {"text": "HELLO"}
     assert result.state.nodes["suffix"].outputs == {"text": "HELLO!"}
+
+
+def test_engine_returns_failed_result_when_final_output_mapping_fails():
+    registry = ComponentRegistry()
+    registry.register(UpperComponent)
+    workflow = make_workflow(
+        nodes=[make_text_node("upper", "upper")],
+        edges=[
+            {"from": "input", "to": "upper", "mapping": {"text": "$.inputs.question"}},
+            {"from": "upper", "to": "output", "mapping": {"answer": "$.nodes.upper.outputs.missing"}},
+        ],
+    )
+
+    result = WorkflowEngine(registry=registry).run(workflow, {"question": "hello"})
+
+    assert result.status == "failed"
+    assert result.outputs == {}
+    assert result.state.status == "failed"
+    assert result.state.nodes["upper"].status == "succeeded"
+    assert result.state.nodes["upper"].outputs == {"text": "HELLO"}
+    assert result.state.errors[0].type == ErrorType.VALIDATION_ERROR
+    assert "missing" in result.state.errors[0].message
 
 
 def test_engine_passes_run_context_to_component():

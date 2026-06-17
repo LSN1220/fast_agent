@@ -7,7 +7,7 @@ from uuid import uuid4
 from fast_agent.core.components.base import ComponentError, ComponentResult, ComponentStatus, ErrorType
 from fast_agent.core.components.registry import ComponentRegistry
 from fast_agent.core.runtime.context import RunContext
-from fast_agent.core.workflow.mapping import resolve_mapping
+from fast_agent.core.workflow.mapping import MappingResolutionError, resolve_mapping
 from fast_agent.core.workflow.models import Edge, Node, WorkflowDefinition
 from fast_agent.core.workflow.state import NodeState, RunResult, RunState
 from fast_agent.core.workflow.validator import WorkflowValidationError, validate_workflow
@@ -35,7 +35,16 @@ class WorkflowEngine:
         for node in self._topological_nodes(workflow):
             node_input = {}
             for edge in edges_by_target.get(node.id, []):
-                node_input.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
+                try:
+                    node_input.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
+                except MappingResolutionError as exc:
+                    error = self._mapping_error(exc)
+                    state.nodes[node.id] = NodeState(
+                        status=ComponentStatus.FAILED,
+                        inputs=node_input,
+                        error=error,
+                    )
+                    return self._failed_result(state, error)
 
             component_cls = self.registry.resolve(node.type, node.provider or "", node.version or "")
             component = component_cls()
@@ -79,10 +88,34 @@ class WorkflowEngine:
 
         outputs = {}
         for edge in output_edges:
-            outputs.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
+            try:
+                outputs.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
+            except MappingResolutionError as exc:
+                error = self._mapping_error(exc)
+                return self._failed_result(state, error)
         state.outputs = outputs
         state.status = "succeeded"
         return RunResult(run_id=run_id, workflow_id=workflow.id, status="succeeded", outputs=outputs, state=state)
+
+    @staticmethod
+    def _mapping_error(exc: MappingResolutionError) -> ComponentError:
+        return ComponentError(
+            code="mapping_resolution_error",
+            message=f"Mapping resolution failed: {exc}",
+            type=ErrorType.VALIDATION_ERROR,
+        )
+
+    @staticmethod
+    def _failed_result(state: RunState, error: ComponentError) -> RunResult:
+        state.status = "failed"
+        state.errors.append(error)
+        return RunResult(
+            run_id=state.run_id,
+            workflow_id=state.workflow_id,
+            status=state.status,
+            outputs={},
+            state=state,
+        )
 
     @staticmethod
     def _edges_by_target(edges: list[Edge]) -> dict[str, list[Edge]]:
