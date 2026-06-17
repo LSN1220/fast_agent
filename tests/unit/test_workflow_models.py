@@ -4,6 +4,14 @@ from pydantic import ValidationError
 from fast_agent.core.workflow.models import Edge, Node, WorkflowDefinition
 
 
+def test_schema_block_is_exported_from_workflow_package():
+    from fast_agent.core.workflow import SchemaBlock
+
+    schema_block = SchemaBlock.model_validate({"schema": {"type": "object"}})
+
+    assert schema_block.schema == {"type": "object"}
+
+
 def test_workflow_definition_parses_minimal_rag_shape():
     workflow = WorkflowDefinition.model_validate(
         {
