@@ -132,6 +132,23 @@ def test_unknown_edge_target_rejected():
     assert "Unknown edge target" in str(exc.value)
 
 
+@pytest.mark.parametrize(
+    "edge",
+    [
+        {"from": "retrieve_docs", "to": "input", "mapping": {"query": "$.inputs.question"}},
+        {"from": "output", "to": "retrieve_docs", "mapping": {"query": "$.inputs.question"}},
+        {"from": "input", "to": "output", "mapping": {"answer": "$.inputs.question"}},
+    ],
+)
+def test_invalid_system_endpoint_direction_rejected(edge):
+    workflow = make_workflow([edge])
+
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_workflow(workflow, make_registry())
+
+    assert "Invalid edge" in str(exc.value)
+
+
 def test_unregistered_component_rejected():
     workflow = make_workflow()
 

@@ -32,6 +32,12 @@ def validate_workflow(workflow: WorkflowDefinition, registry: ComponentRegistry)
             raise WorkflowValidationError(f"Unknown edge source: {edge.from_}")
         if edge.to not in all_ids:
             raise WorkflowValidationError(f"Unknown edge target: {edge.to}")
+        if edge.to == "input":
+            raise WorkflowValidationError("Invalid edge: input may only be an edge source")
+        if edge.from_ == "output":
+            raise WorkflowValidationError("Invalid edge: output may only be an edge target")
+        if edge.from_ == "input" and edge.to == "output":
+            raise WorkflowValidationError("Invalid edge: input cannot connect directly to output")
         adjacency.setdefault(edge.from_, []).append(edge.to)
 
     _assert_acyclic(adjacency)

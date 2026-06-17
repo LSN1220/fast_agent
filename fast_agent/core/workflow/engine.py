@@ -1,19 +1,20 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from typing import Any
 from uuid import uuid4
 
-from fast_agent.core.components.base import ComponentStatus
+from fast_agent.core.components.base import ComponentError, ComponentResult, ComponentStatus, ErrorType
 from fast_agent.core.components.registry import ComponentRegistry
 from fast_agent.core.runtime.context import RunContext
 from fast_agent.core.workflow.mapping import resolve_mapping
-from fast_agent.core.workflow.models import Edge, WorkflowDefinition
+from fast_agent.core.workflow.models import Edge, Node, WorkflowDefinition
 from fast_agent.core.workflow.state import NodeState, RunResult, RunState
-from fast_agent.core.workflow.validator import validate_workflow
+from fast_agent.core.workflow.validator import WorkflowValidationError, validate_workflow
 
 
 class WorkflowEngine:
-    def __init__(self, registry: ComponentRegistry, stores: dict | None = None, secrets=None) -> None:
+    def __init__(self, registry: ComponentRegistry, stores: dict[str, Any] | None = None, secrets=None) -> None:
         self.registry = registry
         self.stores = stores or {}
         self.secrets = secrets
@@ -45,7 +46,16 @@ class WorkflowEngine:
                 stores=self.stores,
                 secrets=self.secrets,
             )
-            result = component.execute(node_input, node.config, context)
+            try:
+                result = component.execute(node_input, node.config, context)
+            except Exception as exc:
+                result = ComponentResult.failed(
+                    ComponentError(
+                        code="component_exception",
+                        message=f"Component {node.id} raised an exception: {exc}",
+                        type=ErrorType.INTERNAL_ERROR,
+                    )
+                )
             state.nodes[node.id] = NodeState(
                 status=result.status,
                 inputs=node_input,
@@ -82,7 +92,7 @@ class WorkflowEngine:
         return grouped
 
     @staticmethod
-    def _topological_nodes(workflow: WorkflowDefinition):
+    def _topological_nodes(workflow: WorkflowDefinition) -> list[Node]:
         node_by_id = {node.id: node for node in workflow.nodes}
         indegree = {node.id: 0 for node in workflow.nodes}
         children: dict[str, list[str]] = defaultdict(list)
@@ -101,4 +111,6 @@ class WorkflowEngine:
                 indegree[child] -= 1
                 if indegree[child] == 0:
                     queue.append(child)
+        if len(ordered) != len(workflow.nodes):
+            raise WorkflowValidationError("Workflow graph contains a cycle")
         return ordered
