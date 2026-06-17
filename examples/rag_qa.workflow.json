@@ -1,0 +1,118 @@
+{
+  "schema_version": "0.1.0",
+  "id": "rag_qa",
+  "name": "RAG QA",
+  "description": "A minimal local RAG QA workflow",
+  "inputs": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": ["question"]
+    }
+  },
+  "outputs": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "citations": {
+          "type": "array"
+        },
+        "usage": {
+          "type": "object"
+        }
+      },
+      "required": ["answer"]
+    }
+  },
+  "nodes": [
+    {
+      "id": "retrieve_docs",
+      "type": "rag",
+      "provider": "chroma",
+      "version": "0.1.0",
+      "config": {
+        "default_knowledge_base_ids": ["default"],
+        "default_top_k": 5
+      }
+    },
+    {
+      "id": "build_prompt",
+      "type": "prompt_template",
+      "provider": "jinja",
+      "version": "0.1.0",
+      "config": {
+        "system_prompt": "You are a rigorous knowledge-base QA assistant.",
+        "template": "Answer using the context below.\n\nContext:\n{{ documents }}\n\nQuestion: {{ question }}"
+      }
+    },
+    {
+      "id": "answer_llm",
+      "type": "llm",
+      "provider": "openai_compatible",
+      "version": "0.1.0",
+      "config": {
+        "model": "gpt-4.1-mini",
+        "base_url": "${OPENAI_BASE_URL}",
+        "api_key": "${OPENAI_API_KEY}",
+        "default_temperature": 0.2,
+        "default_max_tokens": 1000
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input",
+      "to": "retrieve_docs",
+      "mapping": {
+        "query": "$.inputs.question"
+      }
+    },
+    {
+      "from": "input",
+      "to": "build_prompt",
+      "mapping": {
+        "question": "$.inputs.question"
+      }
+    },
+    {
+      "from": "retrieve_docs",
+      "to": "build_prompt",
+      "mapping": {
+        "documents": "$.nodes.retrieve_docs.outputs.documents"
+      }
+    },
+    {
+      "from": "build_prompt",
+      "to": "answer_llm",
+      "mapping": {
+        "messages": "$.nodes.build_prompt.outputs.messages"
+      }
+    },
+    {
+      "from": "answer_llm",
+      "to": "output",
+      "mapping": {
+        "answer": "$.nodes.answer_llm.outputs.message.content",
+        "usage": "$.nodes.answer_llm.usage"
+      }
+    },
+    {
+      "from": "retrieve_docs",
+      "to": "output",
+      "mapping": {
+        "citations": "$.nodes.retrieve_docs.outputs.citations"
+      }
+    }
+  ],
+  "metadata": {
+    "tags": ["rag", "v0"],
+    "ui": {}
+  }
+}
