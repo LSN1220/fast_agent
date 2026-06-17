@@ -32,8 +32,6 @@ def validate_workflow(workflow: WorkflowDefinition, registry: ComponentRegistry)
             raise WorkflowValidationError(f"Unknown edge source: {edge.from_}")
         if edge.to not in all_ids:
             raise WorkflowValidationError(f"Unknown edge target: {edge.to}")
-        if len(edge.mapping) != len(set(edge.mapping)):
-            raise WorkflowValidationError("Duplicate mapping target found")
         adjacency.setdefault(edge.from_, []).append(edge.to)
 
     _assert_acyclic(adjacency)
