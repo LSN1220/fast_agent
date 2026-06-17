@@ -29,7 +29,19 @@ class OpenAICompatibleLLMComponent(BaseComponent):
         self.http_client = http_client or httpx.Client()
 
     def execute(self, input, config, context):
-        api_key = context.secrets.resolve(config["api_key"]) if context and context.secrets else config["api_key"]
+        try:
+            api_key = context.secrets.resolve(config["api_key"]) if context and context.secrets else config["api_key"]
+        except KeyError as exc:
+            return ComponentResult.failed(
+                ComponentError(
+                    code="LLM_AUTH_ERROR",
+                    message=str(exc),
+                    type=ErrorType.AUTH_ERROR,
+                    retryable=False,
+                    provider="openai_compatible",
+                )
+            )
+
         payload = {
             "model": input.get("model") or config["model"],
             "messages": input["messages"],
@@ -37,6 +49,8 @@ class OpenAICompatibleLLMComponent(BaseComponent):
             "max_tokens": input.get("max_tokens", config.get("default_max_tokens", 1000)),
             "stream": False,
         }
+        payload.update(config.get("provider_options", {}))
+        payload.update(input.get("provider_options", {}))
         if input.get("tools"):
             payload["tools"] = input["tools"]
             payload["tool_choice"] = input.get("tool_choice", "auto")
@@ -73,8 +87,20 @@ class OpenAICompatibleLLMComponent(BaseComponent):
                 )
             )
 
-        choice = data["choices"][0]
-        message = choice["message"]
+        try:
+            choice = data["choices"][0]
+            message = choice["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            return ComponentResult.failed(
+                ComponentError(
+                    code="LLM_PROVIDER_ERROR",
+                    message=f"Malformed provider response: {exc}",
+                    type=ErrorType.PROVIDER_ERROR,
+                    retryable=False,
+                    provider="openai_compatible",
+                )
+            )
+
         return ComponentResult.succeeded(
             output={
                 "message": message,
