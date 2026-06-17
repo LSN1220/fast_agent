@@ -9,6 +9,7 @@ from uuid import uuid4
 class SQLiteRunStore:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def create_run(self, workflow_id: str, inputs: dict) -> str:
@@ -22,17 +23,21 @@ class SQLiteRunStore:
 
     def complete_run(self, run_id: str, outputs: dict) -> None:
         with self._connect() as conn:
-            conn.execute(
+            cursor = conn.execute(
                 "update runs set status = ?, outputs_json = ? where id = ?",
                 ("succeeded", json.dumps(outputs), run_id),
             )
+        if cursor.rowcount == 0:
+            raise KeyError(run_id)
 
     def fail_run(self, run_id: str, error: dict) -> None:
         with self._connect() as conn:
-            conn.execute(
+            cursor = conn.execute(
                 "update runs set status = ?, error_json = ? where id = ?",
                 ("failed", json.dumps(error), run_id),
             )
+        if cursor.rowcount == 0:
+            raise KeyError(run_id)
 
     def get_run(self, run_id: str) -> dict:
         with self._connect() as conn:

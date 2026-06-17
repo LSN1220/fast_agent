@@ -10,6 +10,7 @@ from fast_agent.core.workflow.models import WorkflowDefinition
 class SQLiteWorkflowStore:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def save_workflow(self, workflow: WorkflowDefinition) -> None:

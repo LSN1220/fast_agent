@@ -9,6 +9,7 @@ from uuid import uuid4
 class SQLiteKnowledgeStore:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def create_knowledge_base(self, kb_id: str, name: str) -> None:
@@ -29,7 +30,7 @@ class SQLiteKnowledgeStore:
 
     def list_documents(self, kb_id: str) -> list[dict]:
         with self._connect() as conn:
-            rows = conn.execute("select * from documents where kb_id = ?", (kb_id,)).fetchall()
+            rows = conn.execute("select * from documents where kb_id = ? order by id", (kb_id,)).fetchall()
         return [dict(row) for row in rows]
 
     def save_chunk_metadata(
@@ -47,7 +48,7 @@ class SQLiteKnowledgeStore:
 
     def list_chunks(self, document_id: str) -> list[dict]:
         with self._connect() as conn:
-            rows = conn.execute("select * from chunks where document_id = ?", (document_id,)).fetchall()
+            rows = conn.execute("select * from chunks where document_id = ? order by chunk_id", (document_id,)).fetchall()
         return [
             {
                 "chunk_id": row["chunk_id"],
@@ -67,7 +68,8 @@ class SQLiteKnowledgeStore:
                   id text primary key,
                   kb_id text not null,
                   source text not null,
-                  content text not null
+                  content text not null,
+                  foreign key (kb_id) references knowledge_bases(id)
                 )
                 """
             )
@@ -77,12 +79,14 @@ class SQLiteKnowledgeStore:
                   chunk_id text primary key,
                   document_id text not null,
                   content text not null,
-                  metadata_json text not null
+                  metadata_json text not null,
+                  foreign key (document_id) references documents(id)
                 )
                 """
             )
 
     def _connect(self):
         conn = sqlite3.connect(self.db_path)
+        conn.execute("pragma foreign_keys = on")
         conn.row_factory = sqlite3.Row
         return conn
