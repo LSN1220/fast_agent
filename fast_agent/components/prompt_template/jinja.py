@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import re
-
-from jinja2 import Template
+from jinja2 import Environment, Template, meta
 
 from fast_agent.components.prompt_template.schemas import (
     PROMPT_TEMPLATE_CONFIG_SCHEMA,
@@ -43,4 +41,6 @@ class JinjaPromptTemplateComponent(BaseComponent):
 
 
 def _variables_used(template: str) -> set[str]:
-    return set(re.findall(r"{{\s*([a-zA-Z_][a-zA-Z0-9_]*)", template))
+    environment = Environment()
+    parsed_template = environment.parse(template)
+    return meta.find_undeclared_variables(parsed_template)

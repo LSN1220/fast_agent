@@ -18,3 +18,17 @@ def test_jinja_prompt_template_outputs_chat_messages():
     assert result.output["messages"][0]["role"] == "system"
     assert "X is useful" in result.output["messages"][1]["content"]
     assert result.output["variables_used"] == ["documents", "question"]
+
+
+def test_jinja_prompt_template_reports_top_level_variables_from_blocks():
+    component = JinjaPromptTemplateComponent()
+
+    result = component.execute(
+        {"question": "What is X?", "documents": [{"content": "X is useful."}]},
+        {
+            "template": "{% for document in documents %}{{ document.content }}{% endfor %}\n{{ question }}",
+        },
+        None,
+    )
+
+    assert result.output["variables_used"] == ["documents", "question"]
