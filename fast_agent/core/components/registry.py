@@ -9,6 +9,7 @@ class ComponentNotFoundError(LookupError):
 
 class ComponentRegistry:
     def __init__(self) -> None:
+        # 用三元组而不是类名注册，方便同一种组件类型挂多个 provider 和版本。
         self._components: dict[tuple[str, str, str], type[BaseComponent]] = {}
 
     def register(self, component_cls: type[BaseComponent]) -> None:

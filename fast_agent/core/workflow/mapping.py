@@ -8,6 +8,7 @@ class MappingResolutionError(ValueError):
 
 
 def resolve_path(path: str, state: dict[str, Any]) -> Any:
+    # V0 只支持以 $. 开头的简单点路径，保持 JSON workflow 可读、可调试。
     if not path.startswith("$."):
         raise MappingResolutionError(f"Mapping path must start with '$.': {path}")
 
@@ -21,4 +22,5 @@ def resolve_path(path: str, state: dict[str, Any]) -> Any:
 
 
 def resolve_mapping(mapping: dict[str, str], state: dict[str, Any]) -> dict[str, Any]:
+    # mapping 的 key 是目标组件输入字段，value 是从运行状态读取的路径。
     return {target: resolve_path(source, state) for target, source in mapping.items()}

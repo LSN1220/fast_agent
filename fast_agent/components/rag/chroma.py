@@ -20,6 +20,7 @@ class ChromaRagComponent(BaseComponent):
         query = input["query"]
         top_k = input.get("top_k") or config.get("default_top_k") or 5
         filters = input.get("filters")
+        # RAG 依赖由 RunContext 注入，组件本身不创建全局 store，便于测试和替换 provider。
         embeddings = context.stores["embeddings"]
         vector_store = context.stores["vectors"]
         documents = vector_store.search(
@@ -28,6 +29,7 @@ class ChromaRagComponent(BaseComponent):
             filters=filters,
         )
         citations = [
+            # citations 是给 UI/API 展示来源用的稳定结构，V0 暂不计算精确 span。
             {
                 "document_id": document["id"],
                 "source": document.get("source"),

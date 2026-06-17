@@ -27,6 +27,7 @@ class RunState(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     def as_mapping_state(self) -> dict[str, Any]:
+        # 这是 workflow edge mapping 能看到的状态视图；新增可映射字段时优先在这里显式暴露。
         return {
             "inputs": self.inputs,
             "nodes": {
@@ -35,6 +36,7 @@ class RunState(BaseModel):
                     "inputs": node.inputs,
                     "outputs": node.outputs,
                     "error": node.error.model_dump() if node.error else None,
+                    # usage 单独暴露，方便 workflow 把 token 或检索次数映射到最终输出。
                     "usage": node.usage,
                     "metadata": node.metadata,
                 }

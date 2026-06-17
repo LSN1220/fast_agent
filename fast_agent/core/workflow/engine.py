@@ -36,6 +36,7 @@ class WorkflowEngine:
             node_input = {}
             for edge in edges_by_target.get(node.id, []):
                 try:
+                    # 每个节点的 input 都由入边 mapping 从 RunState 生成，节点之间不直接互相调用。
                     node_input.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
                 except MappingResolutionError as exc:
                     error = self._mapping_error(exc)
@@ -58,6 +59,7 @@ class WorkflowEngine:
             try:
                 result = component.execute(node_input, node.config, context)
             except Exception as exc:
+                # 组件应主动返回 ComponentResult.failed；这里是最后兜底，避免单个组件异常打断整个进程。
                 result = ComponentResult.failed(
                     ComponentError(
                         code="component_exception",
@@ -89,6 +91,7 @@ class WorkflowEngine:
         outputs = {}
         for edge in output_edges:
             try:
+                # output 是一种虚拟终点，不执行组件，只把运行状态中的字段映射成最终结果。
                 outputs.update(resolve_mapping(edge.mapping, state.as_mapping_state()))
             except MappingResolutionError as exc:
                 error = self._mapping_error(exc)
@@ -126,6 +129,7 @@ class WorkflowEngine:
 
     @staticmethod
     def _topological_nodes(workflow: WorkflowDefinition) -> list[Node]:
+        # 拓扑排序保证上游节点先执行；validator 已经做过校验，这里仍保留 cycle 兜底。
         node_by_id = {node.id: node for node in workflow.nodes}
         indegree = {node.id: 0 for node in workflow.nodes}
         children: dict[str, list[str]] = defaultdict(list)

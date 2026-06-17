@@ -30,6 +30,7 @@ class OpenAICompatibleLLMComponent(BaseComponent):
 
     def execute(self, input, config, context):
         try:
+            # api_key 可以写成 ${ENV_NAME}，由 EnvSecretStore 在运行时解析，避免密钥进入 workflow JSON 明文。
             api_key = context.secrets.resolve(config["api_key"]) if context and context.secrets else config["api_key"]
         except KeyError as exc:
             return ComponentResult.failed(
@@ -49,6 +50,7 @@ class OpenAICompatibleLLMComponent(BaseComponent):
             "max_tokens": input.get("max_tokens", config.get("default_max_tokens", 1000)),
             "stream": False,
         }
+        # provider_options 是扩展口：config 提供默认值，input 在单次调用中覆盖默认值。
         payload.update(config.get("provider_options", {}))
         payload.update(input.get("provider_options", {}))
         if input.get("tools"):
@@ -91,6 +93,7 @@ class OpenAICompatibleLLMComponent(BaseComponent):
             choice = data["choices"][0]
             message = choice["message"]
         except (KeyError, IndexError, TypeError) as exc:
+            # 外部 provider 即使返回 200，也可能结构畸形；统一转成 provider error，保持组件协议稳定。
             return ComponentResult.failed(
                 ComponentError(
                     code="LLM_PROVIDER_ERROR",

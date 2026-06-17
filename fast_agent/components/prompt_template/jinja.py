@@ -24,6 +24,7 @@ class JinjaPromptTemplateComponent(BaseComponent):
 
     def execute(self, input, config, context):
         variables = dict(input.get("variables", {}))
+        # 顶层 input 覆盖 variables，方便 workflow edge 直接映射 question/documents 等常用字段。
         variables.update({key: value for key, value in input.items() if key != "variables"})
         template = Template(config["template"])
         rendered = template.render(**variables)
@@ -41,6 +42,7 @@ class JinjaPromptTemplateComponent(BaseComponent):
 
 
 def _variables_used(template: str) -> set[str]:
+    # 使用 Jinja AST 而不是正则，才能正确识别 for/if 等模板块中的外部变量。
     environment = Environment()
     parsed_template = environment.parse(template)
     return meta.find_undeclared_variables(parsed_template)

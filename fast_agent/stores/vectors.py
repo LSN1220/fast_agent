@@ -49,6 +49,7 @@ class ChromaVectorStore:
                 {
                     "id": chunk_id,
                     "content": documents[index],
+                    # Chroma 默认返回 distance；V0 转成越大越好的简易 score，方便上层统一展示。
                     "score": 1.0 - distance if isinstance(distance, (int, float)) else None,
                     "metadata": metadata,
                     "source": metadata.get("source"),

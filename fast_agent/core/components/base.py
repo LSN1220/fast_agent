@@ -23,6 +23,7 @@ class ErrorType(StrEnum):
 
 
 class ComponentError(BaseModel):
+    # 组件失败时统一返回这个错误信封，避免 provider 的原始异常直接泄漏给 WorkflowEngine。
     code: str
     message: str
     type: ErrorType
@@ -32,6 +33,7 @@ class ComponentError(BaseModel):
 
 
 class ComponentResult(BaseModel):
+    # 所有组件只通过 ComponentResult 交付结果；output 放业务输出，usage 放 token/检索等计量信息。
     status: ComponentStatus
     output: dict[str, Any] | None = None
     error: ComponentError | None = None
@@ -69,6 +71,7 @@ class ComponentResult(BaseModel):
 
 
 class ComponentMetadata(BaseModel):
+    # (type, provider, version) 是组件注册和 workflow JSON 复刻的稳定身份。
     type: str
     provider: str
     version: str
@@ -93,4 +96,5 @@ class BaseComponent(ABC):
         config: dict[str, Any],
         context: Any,
     ) -> ComponentResult:
+        # input 来自边映射，config 来自节点静态配置，context 由运行时注入 stores/secrets 等依赖。
         raise NotImplementedError
