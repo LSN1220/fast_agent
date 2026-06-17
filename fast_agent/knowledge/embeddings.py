@@ -5,6 +5,8 @@ import hashlib
 
 class HashEmbeddingProvider:
     def __init__(self, dimensions: int = 64) -> None:
+        if dimensions <= 0:
+            raise ValueError("dimensions must be positive")
         self.dimensions = dimensions
 
     def embed(self, text: str) -> list[float]:
